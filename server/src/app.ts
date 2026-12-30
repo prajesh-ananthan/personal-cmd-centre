@@ -11,19 +11,39 @@ import {
   noStore,
 } from './auth/middleware.js';
 import { createAuthRouter } from './routes/auth.js';
+import { createIntegrationsRouter } from './routes/integrations.js';
 import { createSettingsRouter } from './routes/settings.js';
 import { createPrioritiesRouter } from './routes/priorities.js';
+import { createCalendarsRouter } from './routes/calendars.js';
 import { createDashboardRouter } from './routes/dashboard.js';
+import { DashboardService } from './services/dashboard.js';
+import type { CalendarProviderAdapter, TaskProviderAdapter } from './adapters/types.js';
 
 export interface CreateAppOptions {
   config: AppConfig;
   repo: AppRepository;
   staticDir?: string;
   fetchImpl?: typeof fetch;
+  ticktickAdapter?: TaskProviderAdapter;
+  calendarAdapter?: CalendarProviderAdapter;
 }
 
-export function createApp({ config, repo, staticDir, fetchImpl }: CreateAppOptions) {
+export function createApp({
+  config,
+  repo,
+  staticDir,
+  fetchImpl,
+  ticktickAdapter,
+  calendarAdapter,
+}: CreateAppOptions) {
   const app = express();
+  const dashboard = new DashboardService({
+    config,
+    repo,
+    fetchImpl,
+    ticktickAdapter,
+    calendarAdapter,
+  });
 
   app.disable('x-powered-by');
   app.use(
@@ -53,12 +73,19 @@ export function createApp({ config, repo, staticDir, fetchImpl }: CreateAppOptio
   const requireCsrfOrigin = createRequireCsrfOrigin(config);
 
   app.use('/auth', noStore, requireCsrfOrigin, createAuthRouter(config, fetchImpl));
+  app.use(
+    '/auth',
+    noStore,
+    requireCsrfOrigin,
+    createIntegrationsRouter(config, repo, dashboard, fetchImpl),
+  );
 
   const api = express.Router();
   api.use(noStore, requireCsrfOrigin, requireAuth);
   api.use('/settings', createSettingsRouter(repo));
   api.use('/priorities', createPrioritiesRouter(repo));
-  api.use('/dashboard', createDashboardRouter(repo));
+  api.use('/calendars', createCalendarsRouter(repo, dashboard));
+  api.use('/dashboard', createDashboardRouter(dashboard));
   app.use('/api', api);
 
   // Serve built React static assets when present (single-container Cloud Run mode)

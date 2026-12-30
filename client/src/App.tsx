@@ -61,7 +61,27 @@ export function App() {
         setTimezone(data.timezone);
         setCalendars(data.calendars);
         setPriorities(data.priorities);
+        if (data.lastAutoCleared?.length) {
+          setPinMessage(
+            `Auto-cleared completed priority: ${data.lastAutoCleared.map((c) => c.title).join(', ')}.`,
+          );
+        }
         setAuthState('authenticated');
+
+        // Smart refresh: if backend served stale cached data (>5 min), refresh in background
+        if (data.needsRefresh) {
+          setIsRefreshing(true);
+          try {
+            const fresh = await api.refreshDashboard();
+            if (!active) return;
+            setDashboard(fresh);
+            setTimezone(fresh.timezone);
+            setCalendars(fresh.calendars);
+            setPriorities(fresh.priorities);
+          } finally {
+            if (active) setIsRefreshing(false);
+          }
+        }
       } catch (err) {
         if (!active) return;
         if (err instanceof ApiError && err.status === 401) {
@@ -244,14 +264,37 @@ export function App() {
     }
   }
 
-  function handleToggleCalendar(calendarId: string) {
-    setCalendars((current) =>
-      current.map((c) => (c.id === calendarId ? { ...c, included: !c.included } : c)),
+  async function handleToggleCalendar(calendarId: string) {
+    const next = calendars.map((c) =>
+      c.id === calendarId ? { ...c, included: !c.included } : c,
     );
+    setCalendars(next);
+
+    if (authState === 'authenticated') {
+      const selectedIds = next.filter((c) => c.included).map((c) => c.id);
+      setIsRefreshing(true);
+      try {
+        const data = await api.saveCalendarSelection(selectedIds);
+        setDashboard(data);
+        setCalendars(data.calendars);
+      } finally {
+        setIsRefreshing(false);
+      }
+    }
   }
 
-  function handleResetCalendars() {
+  async function handleResetCalendars() {
     setCalendars((current) => current.map((c) => ({ ...c, included: c.googleSelected })));
+    if (authState === 'authenticated') {
+      setIsRefreshing(true);
+      try {
+        const data = await api.saveCalendarSelection(null);
+        setDashboard(data);
+        setCalendars(data.calendars);
+      } finally {
+        setIsRefreshing(false);
+      }
+    }
   }
 
   async function handleLogout() {
@@ -305,7 +348,11 @@ export function App() {
             onMove={handleMovePriority}
             onRemove={handleRemovePriority}
           />
-          <SourcesPanel sources={sources} timezone={timezone} />
+          <SourcesPanel
+            sources={sources}
+            timezone={timezone}
+            showConnectButtons={authState === 'authenticated'}
+          />
         </div>
       </div>
 
@@ -323,8 +370,8 @@ export function App() {
         calendars={calendars}
         onClose={() => setSettingsOpen(false)}
         onChangeTimezone={(tz) => void handleChangeTimezone(tz)}
-        onToggleCalendar={handleToggleCalendar}
-        onResetCalendars={handleResetCalendars}
+        onToggleCalendar={(id) => void handleToggleCalendar(id)}
+        onResetCalendars={() => void handleResetCalendars()}
       />
     </main>
   );

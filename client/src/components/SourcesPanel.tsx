@@ -4,6 +4,7 @@ import { formatTimestamp } from '../utils/dates';
 interface SourcesPanelProps {
   sources: SourceHealth[];
   timezone: string;
+  showConnectButtons?: boolean;
 }
 
 const STATUS_META: Record<SourceHealth['status'], { label: string; className: string }> = {
@@ -14,7 +15,16 @@ const STATUS_META: Record<SourceHealth['status'], { label: string; className: st
   disconnected: { label: 'NOT CONNECTED', className: 'pill warn' },
 };
 
-export function SourcesPanel({ sources, timezone }: SourcesPanelProps) {
+const CONNECT_URLS: Record<SourceHealth['provider'], string> = {
+  ticktick: '/auth/ticktick/connect',
+  google_calendar: '/auth/google/calendar/connect',
+};
+
+export function SourcesPanel({
+  sources,
+  timezone,
+  showConnectButtons = false,
+}: SourcesPanelProps) {
   const allLive = sources.length > 0 && sources.every((s) => s.status === 'live');
 
   return (
@@ -33,6 +43,7 @@ export function SourcesPanel({ sources, timezone }: SourcesPanelProps) {
         {sources.map((src) => {
           const meta = STATUS_META[src.status];
           const icon = src.provider === 'ticktick' ? '✓' : '▦';
+          const needsConnect = !src.connected || src.status === 'auth_expired';
 
           return (
             <article key={src.provider} className="provider-card">
@@ -55,6 +66,13 @@ export function SourcesPanel({ sources, timezone }: SourcesPanelProps) {
                   </>
                 ) : null}
               </div>
+
+              {showConnectButtons && needsConnect ? (
+                <a className="btn primary" href={CONNECT_URLS[src.provider]}>
+                  {src.connected ? `Reconnect ${src.label}` : `Connect ${src.label}`}
+                </a>
+              ) : null}
+
               <a className="btn" href={src.manageUrl} target="_blank" rel="noopener noreferrer">
                 {src.provider === 'ticktick' ? 'Manage tasks ↗' : 'Manage schedule ↗'}
               </a>
@@ -64,8 +82,8 @@ export function SourcesPanel({ sources, timezone }: SourcesPanelProps) {
       </div>
 
       <p className="source">
-        Phase 1 runs with typed mock data. Live OAuth sync with Google Calendar and TickTick is
-        wired in Phases 3 and 4.
+        Read-only OAuth sync keeps TickTick and Google Calendar authoritative. Tokens are encrypted
+        at rest with AES-256-GCM and never exposed to the browser.
       </p>
     </section>
   );

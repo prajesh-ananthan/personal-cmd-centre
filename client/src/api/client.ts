@@ -54,4 +54,9 @@ export const api = {
       method: 'PUT',
       body: JSON.stringify({ items }),
     }),
+  saveCalendarSelection: (selectedCalendarIds: string[] | null) =>
+    request<DashboardResponse>('/api/calendars/selection', {
+      method: 'PUT',
+      body: JSON.stringify({ selectedCalendarIds }),
+    }),
 };
