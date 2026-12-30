@@ -1,0 +1,15 @@
+node_modules
+**/node_modules
+**/dist
+.git
+.github
+.env
+**/.env
+**/.env.*
+ref
+scripts
+ssh-diag.txt
+*.log
+coverage
+.DS_Store
+plan.md

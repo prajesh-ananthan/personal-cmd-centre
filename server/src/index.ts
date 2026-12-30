@@ -16,8 +16,8 @@ const repo =
 const clientDist = path.resolve(__dirname, '../../client/dist');
 const app = createApp({ config, repo, staticDir: clientDist });
 
-app.listen(config.PORT, () => {
+app.listen(config.PORT, '0.0.0.0', () => {
   console.log(
-    `Personal Command Centre API listening on http://localhost:${config.PORT} (store=${config.STORE_MODE})`,
+    `Personal Command Centre API listening on http://0.0.0.0:${config.PORT} (store=${config.STORE_MODE})`,
   );
 });

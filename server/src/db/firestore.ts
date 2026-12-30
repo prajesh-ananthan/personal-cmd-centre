@@ -14,7 +14,10 @@ export class FirestoreRepository implements AppRepository {
   private readonly db: Firestore;
 
   constructor(projectId?: string) {
-    this.db = new Firestore(projectId ? { projectId } : {});
+    this.db = new Firestore({
+      ...(projectId ? { projectId } : {}),
+      ignoreUndefinedProperties: true,
+    });
   }
 
   private userDoc(userId: string) {
