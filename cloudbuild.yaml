@@ -1,0 +1,62 @@
+substitutions:
+  _REGION: asia-southeast1
+  _SERVICE: personal-cmd-centre
+  _REPOSITORY: personal-cmd-centre
+  _ALLOWED_GOOGLE_EMAIL: j3sh.anand@gmail.com
+  _APP_BASE_URL: https://personal-cmd-centre-47540158133.asia-southeast1.run.app
+
+options:
+  logging: CLOUD_LOGGING_ONLY
+
+steps:
+  - id: verify
+    name: node:22-alpine
+    entrypoint: sh
+    args:
+      - -c
+      - |
+        npm ci
+        npm run build
+        npm run typecheck
+        npm run lint
+        npm test
+
+  - id: build-image
+    name: gcr.io/cloud-builders/docker
+    waitFor: [verify]
+    args:
+      - build
+      - -t
+      - ${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/${_SERVICE}:${SHORT_SHA}
+      - .
+
+  - id: push-image
+    name: gcr.io/cloud-builders/docker
+    waitFor: [build-image]
+    args:
+      - push
+      - ${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/${_SERVICE}:${SHORT_SHA}
+
+  - id: deploy-cloud-run
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk
+    waitFor: [push-image]
+    entrypoint: gcloud
+    args:
+      - run
+      - deploy
+      - ${_SERVICE}
+      - --image=${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/${_SERVICE}:${SHORT_SHA}
+      - --region=${_REGION}
+      - --project=${PROJECT_ID}
+      - --platform=managed
+      - --allow-unauthenticated
+      - --service-account=pcc-runtime@${PROJECT_ID}.iam.gserviceaccount.com
+      - --min-instances=0
+      - --max-instances=1
+      - --memory=512Mi
+      - --cpu=1
+      - --set-env-vars=NODE_ENV=production,STORE_MODE=firestore,GOOGLE_CLOUD_PROJECT=${PROJECT_ID},ALLOWED_GOOGLE_EMAIL=${_ALLOWED_GOOGLE_EMAIL},APP_BASE_URL=${_APP_BASE_URL}
+      - --set-secrets=GOOGLE_CLIENT_ID=GOOGLE_CLIENT_ID:latest,GOOGLE_CLIENT_SECRET=GOOGLE_CLIENT_SECRET:latest,TICKTICK_CLIENT_ID=TICKTICK_CLIENT_ID:latest,TICKTICK_CLIENT_SECRET=TICKTICK_CLIENT_SECRET:latest,SESSION_SECRET=SESSION_SECRET:latest,TOKEN_ENCRYPTION_KEY=TOKEN_ENCRYPTION_KEY:latest
+
+images:
+  - ${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/${_SERVICE}:${SHORT_SHA}
