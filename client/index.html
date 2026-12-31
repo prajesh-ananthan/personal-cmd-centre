@@ -1,27 +1,27 @@
 <!doctype html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="light">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta
       name="description"
-      content="Private Personal Command Centre combining TickTick tasks and Google Calendar schedules."
+      content="A calm daily workspace bringing your TickTick tasks and Google Calendar schedule together."
     />
-    <meta name="theme-color" content="#0b1017" id="theme-color-meta" />
+    <meta name="theme-color" content="#f6f5f1" id="theme-color-meta" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="Command" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="My Day" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" type="image/svg+xml" href="/icons/icon.svg" />
     <link rel="apple-touch-icon" href="/icons/icon.svg" />
-    <title>Personal Command Centre | Personal OS</title>
+    <title>My Day — Daily Workspace</title>
     <script>
       try {
         var t = localStorage.getItem('pcc-theme');
         if (t === 'light' || t === 'dark') {
           document.documentElement.dataset.theme = t;
           var m = document.getElementById('theme-color-meta');
-          if (m) m.setAttribute('content', t === 'light' ? '#edf3f6' : '#0b1017');
+          if (m) m.setAttribute('content', t === 'dark' ? '#111214' : '#f6f5f1');
         }
       } catch (e) {}
     </script>

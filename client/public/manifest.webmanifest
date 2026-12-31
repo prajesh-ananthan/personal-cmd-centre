@@ -1,11 +1,11 @@
 {
-  "name": "Personal Command Centre",
-  "short_name": "Command",
-  "description": "Private daily workspace combining TickTick tasks and Google Calendar schedules.",
+  "name": "My Day — Daily Workspace",
+  "short_name": "My Day",
+  "description": "A calm daily workspace combining TickTick tasks and Google Calendar schedules.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0b1017",
-  "theme_color": "#0b1017",
+  "background_color": "#f6f5f1",
+  "theme_color": "#f6f5f1",
   "icons": [
     {
       "src": "/icons/icon.svg",

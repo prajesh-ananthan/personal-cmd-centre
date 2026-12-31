@@ -1,4 +1,4 @@
-import { formatLongDate, formatTimestamp } from '../utils/dates';
+import { formatLongDate, getGreetingForTimezone } from '../utils/dates';
 
 interface HeroPanelProps {
   today: string;
@@ -7,10 +7,8 @@ interface HeroPanelProps {
   dueCount: number;
   overdueCount: number;
   todayEventsCount: number;
-  upcomingCount: number;
-  generatedAt: string;
-  isRefreshing: boolean;
-  hasStaleSource: boolean;
+  onJumpToTasks: (bucket: 'today' | 'overdue') => void;
+  onJumpToScheduleToday: () => void;
 }
 
 export function HeroPanel({
@@ -20,71 +18,39 @@ export function HeroPanel({
   dueCount,
   overdueCount,
   todayEventsCount,
-  upcomingCount,
-  generatedAt,
-  isRefreshing,
-  hasStaleSource,
+  onJumpToTasks,
+  onJumpToScheduleToday,
 }: HeroPanelProps) {
-  const pillClass = isRefreshing ? 'pill warn' : hasStaleSource ? 'pill warn' : 'pill good';
-  const pillText = isRefreshing
-    ? 'SYNCING…'
-    : hasStaleSource
-      ? `STALE · ${formatTimestamp(generatedAt, timezone)}`
-      : `LIVE · ${formatTimestamp(generatedAt, timezone)}`;
+  const greeting = getGreetingForTimezone(timezone);
 
   return (
-    <section className="panel hero">
-      <div className="row">
-        <span className="eyebrow">Daily overview</span>
-        <span className={pillClass}>{pillText}</span>
-      </div>
+    <section className="hero" aria-label="Daily overview">
+      <div className="hero-date">{formatLongDate(today)}</div>
+      <h1>{greeting}</h1>
+      <p className="hero-summary">{summary}</p>
 
-      <h1>Stay ahead of your day.</h1>
-      <div className="date-line">
-        {formatLongDate(today)} · {timezone}
-      </div>
-      <p className="key">{summary}</p>
-      <p>
-        TickTick owns what needs doing. Google Calendar owns when your time is committed. The
-        command centre brings the two together without duplicating them.
-      </p>
-
-      <div className="stats" aria-label="Task and event summary">
-        <div className="stat up">
-          <b>{dueCount}</b>
-          <span>Due today · TickTick</span>
-        </div>
-        <div className="stat over">
-          <b>{overdueCount}</b>
-          <span>Overdue · TickTick</span>
-        </div>
-        <div className="stat">
-          <b>{todayEventsCount}</b>
-          <span>Today&apos;s events</span>
-        </div>
-        <div className="stat">
-          <b>{upcomingCount}</b>
-          <span>Tasks in next 7 days</span>
-        </div>
-      </div>
-
-      <div className="actions">
-        <a
-          className="btn primary"
-          href="https://ticktick.com/webapp/"
-          target="_blank"
-          rel="noopener noreferrer"
+      <div className="glance-pills" role="group" aria-label="Today at a glance">
+        <button
+          type="button"
+          className="glance-pill"
+          onClick={() => onJumpToTasks('today')}
         >
-          ✓ Open TickTick ↗
-        </a>
-        <a
-          className="btn"
-          href="https://calendar.google.com/calendar/u/0/r"
-          target="_blank"
-          rel="noopener noreferrer"
+          <span className="count">{dueCount}</span> Due today
+        </button>
+        <button
+          type="button"
+          className="glance-pill overdue"
+          onClick={() => onJumpToTasks('overdue')}
         >
-          ▦ Open Google Calendar ↗
-        </a>
+          <span className="count">{overdueCount}</span> Overdue
+        </button>
+        <button
+          type="button"
+          className="glance-pill cal"
+          onClick={onJumpToScheduleToday}
+        >
+          <span className="count">{todayEventsCount}</span> Events today
+        </button>
       </div>
     </section>
   );

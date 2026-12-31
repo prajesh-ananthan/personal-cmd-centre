@@ -18,33 +18,21 @@ export function LoginView({
       <div className="login-topbar">
         <button
           type="button"
-          className="toggle"
-          role="switch"
-          aria-label="Dark mode"
-          aria-checked={isDark}
+          className="icon-btn"
+          aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
           onClick={onToggleTheme}
         >
-          <span aria-hidden="true">{isDark ? '☾ Dark' : '☀ Light'}</span>
-          <span className="track" aria-hidden="true" />
+          <span aria-hidden="true">{isDark ? '☀' : '☾'}</span>
         </button>
       </div>
 
-      <section className="panel login-card" aria-labelledby="loginHeading">
-        <div className="identity" style={{ marginBottom: 18 }}>
-          <div className="logo" aria-hidden="true">
-            J/
-          </div>
-          <div>
-            <span className="brand">Personal Command Centre</span>
-            <div className="eyebrow">Private workspace · single-user access</div>
-          </div>
+      <section className="login-card" aria-labelledby="loginHeading">
+        <div className="app-mark" aria-hidden="true">
+          ☀
         </div>
 
-        <h1 id="loginHeading">Sign in to continue.</h1>
-        <p className="sub" style={{ marginBottom: 20 }}>
-          Access is restricted to the authorized Google account. Tasks and schedules are never
-          exposed publicly.
-        </p>
+        <h1 id="loginHeading">My Day</h1>
+        <p>Your private daily view of TickTick tasks and Google Calendar — calm and in one place.</p>
 
         {errorMessage ? (
           <div className="login-error" role="alert">
@@ -52,19 +40,15 @@ export function LoginView({
           </div>
         ) : null}
 
-        <a className="btn primary login-btn" href="/auth/google/login">
-          Sign in with Google ↗
+        <a className="pill-action primary login-btn" href="/auth/google/login">
+          Sign in with Google
         </a>
 
         {onPreviewOffline ? (
-          <button type="button" className="login-btn" onClick={onPreviewOffline}>
-            Preview UI with mock data
+          <button type="button" className="signout-btn login-btn" onClick={onPreviewOffline}>
+            Preview with sample data
           </button>
         ) : null}
-
-        <p className="source" style={{ textAlign: 'center' }}>
-          Protected by HttpOnly signed session cookies &amp; AES-256-GCM encrypted provider tokens.
-        </p>
       </section>
     </main>
   );
