@@ -47,7 +47,7 @@ afterEach(async () => {
 });
 
 describe('Phase 2 API & Auth', () => {
-  it('allows only verified matching email for Google login', () => {
+  it('allows only verified matching email(s) for Google login', () => {
     expect(
       isAllowedGoogleUser(
         { sub: '1', email: 'OWNER@example.com', email_verified: true },
@@ -56,14 +56,20 @@ describe('Phase 2 API & Auth', () => {
     ).toBe(true);
     expect(
       isAllowedGoogleUser(
-        { sub: '2', email: 'owner@example.com', email_verified: false },
+        { sub: '2', email: 'partner@example.com', email_verified: true },
+        'owner@example.com, partner@example.com',
+      ),
+    ).toBe(true);
+    expect(
+      isAllowedGoogleUser(
+        { sub: '3', email: 'owner@example.com', email_verified: false },
         'owner@example.com',
       ),
     ).toBe(false);
     expect(
       isAllowedGoogleUser(
-        { sub: '3', email: 'intruder@example.com', email_verified: true },
-        'owner@example.com',
+        { sub: '4', email: 'intruder@example.com', email_verified: true },
+        'owner@example.com, partner@example.com',
       ),
     ).toBe(false);
   });
