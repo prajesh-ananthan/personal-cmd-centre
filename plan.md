@@ -59,9 +59,9 @@
 
 ```mermaid
 flowchart LR
-    User["Browser / Mobile PWA"] -->|HTTPS + Session Cookie| CR["Google Cloud Run (Single Container)"]
+    User["Browser / Mobile PWA"]
 
-    subgraph CR ["Cloud Run Service (Node.js + TypeScript)"]
+    subgraph CR["Cloud Run Service (Node.js + TypeScript)"]
         Static["React + Vite Static Bundle"]
         API["REST API + Auth Middleware"]
         Orchestrator["Dashboard Sync & Cache Service"]
@@ -69,16 +69,17 @@ flowchart LR
         GCalAdapter["Google Calendar Adapter (CalendarProvider)"]
     end
 
-    API --> Static
+    User -->|"HTTPS + Session Cookie"| Static
+    User -->|"HTTPS + Session Cookie"| API
     API --> Orchestrator
     Orchestrator --> TTAdapter
     Orchestrator --> GCalAdapter
 
-    TTAdapter -->|OAuth 2.0 Read-Only| TickTick["TickTick Open API"]
-    GCalAdapter -->|OAuth 2.0 Read-Only| GCal["Google Calendar API v3"]
+    TTAdapter -->|"OAuth 2.0 Read-Only"| TickTick["TickTick Open API"]
+    GCalAdapter -->|"OAuth 2.0 Read-Only"| GCal["Google Calendar API v3"]
 
-    API -->|Encrypted Tokens, Settings, Pins, Last-Good Cache| FS["Cloud Firestore (Native Mode)"]
-    CR -.->|Mounted Env Secrets| SM["GCP Secret Manager"]
+    API -->|"Encrypted Tokens, Settings, Pins, Last-Good Cache"| FS["Cloud Firestore (Native Mode)"]
+    SM["GCP Secret Manager"] -.->|"Mounted Env Secrets"| CR
 ```
 
 ### Tech Stack
