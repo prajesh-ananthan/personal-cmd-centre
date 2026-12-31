@@ -16,6 +16,7 @@ import { createSettingsRouter } from './routes/settings.js';
 import { createPrioritiesRouter } from './routes/priorities.js';
 import { createCalendarsRouter } from './routes/calendars.js';
 import { createDashboardRouter } from './routes/dashboard.js';
+import { createWebhooksRouter, type PubSubTokenVerifier } from './routes/webhooks.js';
 import { DashboardService } from './services/dashboard.js';
 import type { CalendarProviderAdapter, TaskProviderAdapter } from './adapters/types.js';
 
@@ -26,6 +27,7 @@ export interface CreateAppOptions {
   fetchImpl?: typeof fetch;
   ticktickAdapter?: TaskProviderAdapter;
   calendarAdapter?: CalendarProviderAdapter;
+  verifyPubSubToken?: PubSubTokenVerifier;
 }
 
 export function createApp({
@@ -35,6 +37,7 @@ export function createApp({
   fetchImpl,
   ticktickAdapter,
   calendarAdapter,
+  verifyPubSubToken,
 }: CreateAppOptions) {
   const app = express();
   const dashboard = new DashboardService({
@@ -62,6 +65,14 @@ export function createApp({
       referrerPolicy: { policy: 'no-referrer' },
     }),
   );
+  // Server-to-server Pub/Sub push webhooks (OIDC-authenticated, higher body limit for Cloud Build JSON)
+  app.use(
+    '/webhooks',
+    noStore,
+    express.json({ limit: '512kb' }),
+    createWebhooksRouter(config, fetchImpl, verifyPubSubToken),
+  );
+
   app.use(express.json({ limit: '100kb' }));
   app.use(cookieParser());
 
@@ -93,7 +104,11 @@ export function createApp({
   if (staticDir && fs.existsSync(staticDir)) {
     app.use(express.static(staticDir));
     app.get('*', (req, res, next) => {
-      if (req.path.startsWith('/api/') || req.path.startsWith('/auth/')) {
+      if (
+        req.path.startsWith('/api/') ||
+        req.path.startsWith('/auth/') ||
+        req.path.startsWith('/webhooks/')
+      ) {
         next();
         return;
       }
