@@ -5,6 +5,8 @@ import type {
   NormalizedCalendar,
   NormalizedTask,
   PinnedPriority,
+  SourceHealth,
+  TaskBucket,
 } from '@pcc/shared';
 import { api, ApiError } from './api/client';
 import { MOCK_DASHBOARD } from './data/mockDashboard';
@@ -13,13 +15,18 @@ import { HeroPanel } from './components/HeroPanel';
 import { TasksPanel } from './components/TasksPanel';
 import { SchedulePanel } from './components/SchedulePanel';
 import { PrioritiesPanel } from './components/PrioritiesPanel';
-import { SourcesPanel } from './components/SourcesPanel';
 import { SettingsModal } from './components/SettingsModal';
 import { LoginView } from './components/LoginView';
+import { getTimezoneLabel } from './utils/dates';
 
 function getInitialTheme(): 'dark' | 'light' {
-  return document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+  return document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
 }
+
+const CONNECT_URLS: Record<SourceHealth['provider'], string> = {
+  ticktick: '/auth/ticktick/connect',
+  google_calendar: '/auth/google/calendar/connect',
+};
 
 type AuthState = 'checking' | 'unauthenticated' | 'authenticated' | 'mock_preview';
 
@@ -33,6 +40,8 @@ export function App() {
   const [timezone, setTimezone] = useState(MOCK_DASHBOARD.timezone);
   const [calendars, setCalendars] = useState<NormalizedCalendar[]>(MOCK_DASHBOARD.calendars);
   const [priorities, setPriorities] = useState<PinnedPriority[]>(MOCK_DASHBOARD.priorities);
+  const [taskFilter, setTaskFilter] = useState<TaskBucket>('today');
+  const [scheduleDayIndex, setScheduleDayIndex] = useState(0);
   const [pinMessage, setPinMessage] = useState('');
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -45,7 +54,7 @@ export function App() {
       // Ignore storage errors in restricted contexts.
     }
     const meta = document.getElementById('theme-color-meta');
-    if (meta) meta.setAttribute('content', theme === 'light' ? '#edf3f6' : '#0b1017');
+    if (meta) meta.setAttribute('content', theme === 'dark' ? '#111214' : '#f6f5f1');
   }, [theme]);
 
   useEffect(() => {
@@ -63,7 +72,7 @@ export function App() {
         setPriorities(data.priorities);
         if (data.lastAutoCleared?.length) {
           setPinMessage(
-            `Auto-cleared completed priority: ${data.lastAutoCleared.map((c) => c.title).join(', ')}.`,
+            `Cleared completed priority: ${data.lastAutoCleared.map((c) => c.title).join(', ')}.`,
           );
         }
         setAuthState('authenticated');
@@ -87,7 +96,7 @@ export function App() {
         if (err instanceof ApiError && err.status === 401) {
           setAuthState('unauthenticated');
         } else {
-          setAuthError('Backend API is unreachable. Start the server or preview with mock data.');
+          setAuthError('Unable to reach the server right now. Please try again in a moment.');
           setAuthState('unauthenticated');
         }
       }
@@ -130,8 +139,12 @@ export function App() {
   if (authState === 'checking') {
     return (
       <main className="login-wrap">
-        <section className="panel login-card" style={{ textAlign: 'center' }}>
-          <div className="eyebrow">Checking session…</div>
+        <div />
+        <section className="login-card" style={{ padding: '24px' }}>
+          <div className="app-mark" aria-hidden="true">
+            ☀
+          </div>
+          <p style={{ margin: 0 }}>Loading your day…</p>
         </section>
       </main>
     );
@@ -160,7 +173,6 @@ export function App() {
 
   const dueCount = dashboard.tasks.filter((t) => t.bucket === 'today').length;
   const overdueCount = dashboard.tasks.filter((t) => t.bucket === 'overdue').length;
-  const upcomingCount = dashboard.tasks.filter((t) => t.bucket === 'upcoming').length;
   const todayEventsCount = visibleEvents.filter((e) =>
     e.allDay
       ? e.date <= dashboard.today &&
@@ -169,7 +181,10 @@ export function App() {
   ).length;
 
   const pinnedIds = priorities.map((p) => p.taskId);
-  const hasStaleSource = sources.some((s) => s.status !== 'live');
+  const sourcesNeedingAction = sources.filter(
+    (s) => s.status === 'auth_expired' || s.status === 'error' || s.status === 'disconnected',
+  );
+  const hasAttentionNeeded = sourcesNeedingAction.length > 0;
 
   async function persistPriorities(next: PinnedPriority[], successMsg: string) {
     const previous = priorities;
@@ -181,7 +196,7 @@ export function App() {
         await api.savePriorities(next);
       } catch {
         setPriorities(previous);
-        setPinMessage('Failed to save priorities. Please try again.');
+        setPinMessage('Couldn’t save your priorities. Please try again.');
       }
     }
   }
@@ -190,12 +205,12 @@ export function App() {
     if (priorities.some((p) => p.taskId === task.id)) {
       void persistPriorities(
         priorities.filter((p) => p.taskId !== task.id),
-        'Priority removed.',
+        'Removed from today’s Top 3.',
       );
       return;
     }
     if (priorities.length >= 3) {
-      setPinMessage('Three priorities is the limit. Remove one before adding another.');
+      setPinMessage('Top 3 is full — remove one before pinning another.');
       return;
     }
     const next: PinnedPriority[] = [
@@ -212,7 +227,7 @@ export function App() {
         },
       },
     ];
-    void persistPriorities(next, 'Priority pinned.');
+    void persistPriorities(next, 'Pinned to today’s Top 3.');
   }
 
   function handleMovePriority(index: number, direction: -1 | 1) {
@@ -228,7 +243,7 @@ export function App() {
   function handleRemovePriority(taskId: string) {
     void persistPriorities(
       priorities.filter((p) => p.taskId !== taskId),
-      'Priority removed.',
+      'Removed from today’s Top 3.',
     );
   }
 
@@ -302,7 +317,20 @@ export function App() {
       await api.logout();
     }
     setUser(null);
+    setSettingsOpen(false);
     setAuthState('unauthenticated');
+  }
+
+  function handleJumpToTasks(bucket: 'today' | 'overdue') {
+    setTaskFilter(bucket);
+    document.getElementById('tasksSection')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function handleJumpToScheduleToday() {
+    setScheduleDayIndex(0);
+    document
+      .getElementById('scheduleSection')
+      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   return (
@@ -310,68 +338,85 @@ export function App() {
       <Header
         theme={theme}
         isRefreshing={isRefreshing}
-        user={user}
+        generatedAt={dashboard.generatedAt}
+        timezone={timezone}
+        hasAttentionNeeded={hasAttentionNeeded}
         onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
         onRefresh={() => void handleRefresh()}
         onOpenSettings={() => setSettingsOpen(true)}
-        onLogout={() => void handleLogout()}
       />
 
-      <div className="dashboard">
-        <HeroPanel
-          today={dashboard.today}
-          timezone={timezone}
-          summary={dashboard.heroSummary}
-          dueCount={dueCount}
-          overdueCount={overdueCount}
-          todayEventsCount={todayEventsCount}
-          upcomingCount={upcomingCount}
-          generatedAt={dashboard.generatedAt}
-          isRefreshing={isRefreshing}
-          hasStaleSource={hasStaleSource}
-        />
-
-        <div className="grid">
-          <TasksPanel
-            tasks={dashboard.tasks}
-            pinnedIds={pinnedIds}
-            onTogglePin={handleTogglePin}
-          />
-          <SchedulePanel
-            windowDays={dashboard.windowDays}
-            events={visibleEvents}
-            timezone={timezone}
-          />
-          <PrioritiesPanel
-            priorities={priorities}
-            message={pinMessage}
-            onMove={handleMovePriority}
-            onRemove={handleRemovePriority}
-          />
-          <SourcesPanel
-            sources={sources}
-            timezone={timezone}
-            showConnectButtons={authState === 'authenticated'}
-          />
+      {sourcesNeedingAction.length > 0 ? (
+        <div className="sync-alert" role="status">
+          <span>
+            <strong>Heads up:</strong>{' '}
+            {sourcesNeedingAction.map((s) => s.label).join(' and ')}{' '}
+            {sourcesNeedingAction.length === 1 ? 'needs' : 'need'} attention. Your saved view is
+            still shown below.
+          </span>
+          <div className="sync-alert-actions">
+            {authState === 'authenticated'
+              ? sourcesNeedingAction.map((s) => (
+                  <a key={s.provider} className="pill-action" href={CONNECT_URLS[s.provider]}>
+                    {s.connected ? `Reconnect ${s.label}` : `Connect ${s.label}`}
+                  </a>
+                ))
+              : null}
+          </div>
         </div>
+      ) : null}
+
+      <HeroPanel
+        today={dashboard.today}
+        timezone={timezone}
+        summary={dashboard.heroSummary}
+        dueCount={dueCount}
+        overdueCount={overdueCount}
+        todayEventsCount={todayEventsCount}
+        onJumpToTasks={handleJumpToTasks}
+        onJumpToScheduleToday={handleJumpToScheduleToday}
+      />
+
+      <PrioritiesPanel
+        priorities={priorities}
+        message={pinMessage}
+        onMove={handleMovePriority}
+        onRemove={handleRemovePriority}
+      />
+
+      <div className="main-grid">
+        <SchedulePanel
+          windowDays={dashboard.windowDays}
+          events={visibleEvents}
+          dayIndex={scheduleDayIndex}
+          onChangeDayIndex={setScheduleDayIndex}
+        />
+        <TasksPanel
+          tasks={dashboard.tasks}
+          pinnedIds={pinnedIds}
+          filter={taskFilter}
+          onChangeFilter={setTaskFilter}
+          onTogglePin={handleTogglePin}
+        />
       </div>
 
       <footer className="footer">
-        <span>PERSONAL OS / COMMAND CENTRE v1.0</span>
-        <span>
-          {timezone} · Responsive light/dark layout ·{' '}
-          {authState === 'mock_preview' ? 'Mock UI preview' : 'Authenticated session'}
-        </span>
+        <span>My Day · {getTimezoneLabel(timezone)}</span>
+        <span>{authState === 'mock_preview' ? 'Sample preview' : 'Synced across devices'}</span>
       </footer>
 
       <SettingsModal
         open={settingsOpen}
         timezone={timezone}
         calendars={calendars}
+        sources={sources}
+        user={user}
+        showConnectButtons={authState === 'authenticated'}
         onClose={() => setSettingsOpen(false)}
         onChangeTimezone={(tz) => void handleChangeTimezone(tz)}
         onToggleCalendar={(id) => void handleToggleCalendar(id)}
         onResetCalendars={() => void handleResetCalendars()}
+        onLogout={() => void handleLogout()}
       />
     </main>
   );

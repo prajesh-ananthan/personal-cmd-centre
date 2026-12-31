@@ -1,84 +1,78 @@
-import type { AuthUser } from '@pcc/shared';
+import { formatTimestamp } from '../utils/dates';
 
 interface HeaderProps {
   theme: 'dark' | 'light';
   isRefreshing: boolean;
-  user?: AuthUser | null;
+  generatedAt: string;
+  timezone: string;
+  hasAttentionNeeded: boolean;
   onToggleTheme: () => void;
   onRefresh: () => void;
   onOpenSettings: () => void;
-  onLogout?: () => void;
 }
 
 export function Header({
   theme,
   isRefreshing,
-  user,
+  generatedAt,
+  timezone,
+  hasAttentionNeeded,
   onToggleTheme,
   onRefresh,
   onOpenSettings,
-  onLogout,
 }: HeaderProps) {
   const isDark = theme === 'dark';
 
+  const statusText = isRefreshing
+    ? 'Updating…'
+    : hasAttentionNeeded
+      ? `Saved copy · ${formatTimestamp(generatedAt, timezone)}`
+      : `Updated ${formatTimestamp(generatedAt, timezone)}`;
+
   return (
-    <header className="header">
-      <div className="identity">
-        <div className="logo" aria-hidden="true">
-          J/
+    <header className="topbar">
+      <div className="brand-group">
+        <div className="app-mark" aria-hidden="true">
+          ☀
         </div>
-        <div>
-          <span className="brand">Personal Command Centre</span>
-          <div className="eyebrow">
-            {user ? `Signed in · ${user.email}` : 'Personal OS · one daily workspace'}
-          </div>
+        <div className="brand-stack">
+          <span className="brand-name">My Day</span>
+          <button
+            type="button"
+            className="sync-trigger"
+            onClick={onRefresh}
+            disabled={isRefreshing}
+            aria-label="Refresh tasks and calendar"
+            title="Tap to refresh"
+          >
+            <span className={`live-dot${hasAttentionNeeded ? ' warn' : ''}`} aria-hidden="true" />
+            <span className={isRefreshing ? 'spin' : undefined} aria-hidden="true">
+              ↻
+            </span>
+            <span>{statusText}</span>
+          </button>
         </div>
       </div>
 
-      <div className="header-actions">
+      <div className="icon-group">
         <button
           type="button"
-          className="header-btn"
-          onClick={onRefresh}
-          disabled={isRefreshing}
-          aria-label="Refresh tasks and calendar"
-        >
-          <span className={isRefreshing ? 'spin' : undefined} aria-hidden="true">
-            ↻
-          </span>
-          {isRefreshing ? 'Syncing…' : 'Refresh'}
-        </button>
-
-        <button
-          type="button"
-          className="header-btn"
-          onClick={onOpenSettings}
-          aria-label="Open settings"
-        >
-          <span aria-hidden="true">⚙</span> Settings
-        </button>
-
-        {onLogout ? (
-          <button
-            type="button"
-            className="header-btn"
-            onClick={onLogout}
-            aria-label="Sign out"
-          >
-            Sign out
-          </button>
-        ) : null}
-
-        <button
-          type="button"
-          className="toggle"
-          role="switch"
-          aria-label="Dark mode"
-          aria-checked={isDark}
+          className="icon-btn"
           onClick={onToggleTheme}
+          aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+          title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
         >
-          <span aria-hidden="true">{isDark ? '☾ Dark' : '☀ Light'}</span>
-          <span className="track" aria-hidden="true" />
+          <span aria-hidden="true">{isDark ? '☀' : '☾'}</span>
+        </button>
+
+        <button
+          type="button"
+          className="icon-btn"
+          onClick={onOpenSettings}
+          aria-label="Open settings and connected apps"
+          title="Settings & connected apps"
+        >
+          <span aria-hidden="true">⚙</span>
         </button>
       </div>
     </header>
