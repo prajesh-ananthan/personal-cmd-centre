@@ -13,7 +13,6 @@ A private, read-only daily Personal OS dashboard combining **TickTick** tasks an
 - `server/` (`@pcc/server`): Express API, OAuth 2.0 + PKCE, AES-256-GCM token encryption, read-only adapters (`src/adapters/`), Firestore/memory repos (`src/db/`), routes (`src/routes/`), sync services (`src/services/`).
 - `client/` (`@pcc/client`): React 19 + Vite SPA, CSS custom properties (dark/light theme), PWA manifest.
 - `Dockerfile` & `cloudbuild.yaml`: Multi-stage `node:22-alpine` build and Cloud Run deployment pipeline.
-- `plan.md`: Architecture notes and phased roadmap.
 
 ## Commands
 ```bash
