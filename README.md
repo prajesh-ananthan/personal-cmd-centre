@@ -98,6 +98,12 @@ npm test             # Vitest unit & integration test suite
 
 ---
 
+## CI/CD Notifications
+
+Automated **Google Cloud Build → Slack** Success & Failure notifications are supported via an OIDC-authenticated Pub/Sub push webhook (`POST /webhooks/cloud-build`) while staying within the GCP Always Free tier. See [docs/cloud-build-slack-notifications.md](./docs/cloud-build-slack-notifications.md) for setup instructions.
+
+---
+
 ## Roadmap (v2+)
 - Explicit opt-in write actions (mark TickTick task complete, quick-add task, create Google Calendar time block) via the existing `SourceCapabilities` / adapter interfaces.
 - Additional read-only providers (e.g., Notion, Gmail, habits).

@@ -1,5 +1,11 @@
 import { z } from 'zod';
 
+const optionalNonEmptyString = <T extends z.ZodTypeAny>(schema: T) =>
+  z.preprocess(
+    (val) => (typeof val === 'string' && val.trim() === '' ? undefined : val),
+    schema.optional(),
+  );
+
 const envSchema = z.object({
   PORT: z.coerce.number().int().positive().default(3000),
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -28,6 +34,18 @@ const envSchema = z.object({
   STORE_MODE: z.enum(['firestore', 'memory']).default('firestore'),
   GOOGLE_CLOUD_PROJECT: z.string().optional(),
   FIRESTORE_EMULATOR_HOST: z.string().optional(),
+  SLACK_WEBHOOK_URL: optionalNonEmptyString(
+    z
+      .string()
+      .url()
+      .refine(
+        (url) => url.startsWith('https://hooks.slack.com/services/'),
+        'SLACK_WEBHOOK_URL must be an https://hooks.slack.com/services/... URL',
+      ),
+  ),
+  CLOUD_BUILD_PUBSUB_SA_EMAIL: optionalNonEmptyString(z.string().email()),
+  CLOUD_BUILD_WEBHOOK_AUDIENCE: optionalNonEmptyString(z.string().url()),
+  CLOUD_BUILD_REPO_FILTER: optionalNonEmptyString(z.string()),
 });
 
 export type AppConfig = z.infer<typeof envSchema> & {
@@ -35,6 +53,8 @@ export type AppConfig = z.infer<typeof envSchema> & {
   googleCallbackUrl: string;
   googleCalendarCallbackUrl: string;
   ticktickCallbackUrl: string;
+  cloudBuildWebhookAudience: string;
+  cloudBuildRepoFilters: string[];
   allowedOrigins: Set<string>;
 };
 
@@ -44,6 +64,13 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   const googleCallbackUrl = `${apiBase}/auth/google/callback`;
   const googleCalendarCallbackUrl = `${apiBase}/auth/google/calendar/callback`;
   const ticktickCallbackUrl = `${apiBase}/auth/ticktick/callback`;
+  const cloudBuildWebhookAudience =
+    parsed.CLOUD_BUILD_WEBHOOK_AUDIENCE ?? `${apiBase}/webhooks/cloud-build`;
+  const cloudBuildRepoFilters = parsed.CLOUD_BUILD_REPO_FILTER
+    ? parsed.CLOUD_BUILD_REPO_FILTER.split(',')
+        .map((entry) => entry.trim().toLowerCase())
+        .filter(Boolean)
+    : [];
 
   const allowedOrigins = new Set<string>([new URL(parsed.APP_BASE_URL).origin]);
   if (parsed.API_BASE_URL) {
@@ -58,6 +85,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     googleCallbackUrl,
     googleCalendarCallbackUrl,
     ticktickCallbackUrl,
+    cloudBuildWebhookAudience,
+    cloudBuildRepoFilters,
     allowedOrigins,
   };
 }
