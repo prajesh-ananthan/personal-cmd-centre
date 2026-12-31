@@ -81,10 +81,20 @@ export async function exchangeGoogleCodeForUser(
   return (await userRes.json()) as GoogleUserInfo;
 }
 
-export function isAllowedGoogleUser(info: GoogleUserInfo, allowedEmail: string): boolean {
-  return Boolean(
-    info.email_verified && info.email.toLowerCase() === allowedEmail.trim().toLowerCase(),
-  );
+export function isAllowedGoogleUser(
+  info: GoogleUserInfo,
+  allowedEmails: string | Set<string>,
+): boolean {
+  if (!info.email_verified) return false;
+  const email = info.email.trim().toLowerCase();
+  if (allowedEmails instanceof Set) {
+    return allowedEmails.has(email);
+  }
+  return allowedEmails
+    .split(',')
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean)
+    .includes(email);
 }
 
 export function toAuthUser(info: GoogleUserInfo): AuthUser {

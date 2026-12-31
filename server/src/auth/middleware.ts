@@ -20,7 +20,7 @@ export function createRequireAuth(config: AppConfig) {
       res.status(401).json({ error: 'Authentication required.' });
       return;
     }
-    if (user.email.toLowerCase() !== config.ALLOWED_GOOGLE_EMAIL.trim().toLowerCase()) {
+    if (!config.allowedGoogleEmails.has(user.email.trim().toLowerCase())) {
       res.status(403).json({ error: 'Access denied.' });
       return;
     }

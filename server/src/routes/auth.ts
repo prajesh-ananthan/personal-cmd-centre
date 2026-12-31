@@ -71,7 +71,7 @@ export function createAuthRouter(
         fetchImpl,
       );
 
-      if (!isAllowedGoogleUser(userInfo, config.ALLOWED_GOOGLE_EMAIL)) {
+      if (!isAllowedGoogleUser(userInfo, config.allowedGoogleEmails)) {
         res.status(403).json({
           error: 'This Google account is not authorized to access this Personal Command Centre.',
         });
