@@ -2,6 +2,7 @@ substitutions:
   _REGION: asia-southeast1
   _SERVICE: personal-cmd-centre
   _REPOSITORY: personal-cmd-centre
+  _KEEP_IMAGES: '2'
   _ALLOWED_GOOGLE_EMAIL: j3sh.anand@gmail.com
   _APP_BASE_URL: https://personal-cmd-centre-47540158133.asia-southeast1.run.app
 
@@ -57,6 +58,45 @@ steps:
       - --cpu=1
       - --set-env-vars=NODE_ENV=production,STORE_MODE=firestore,GOOGLE_CLOUD_PROJECT=${PROJECT_ID},ALLOWED_GOOGLE_EMAIL=${_ALLOWED_GOOGLE_EMAIL},APP_BASE_URL=${_APP_BASE_URL}
       - --set-secrets=GOOGLE_CLIENT_ID=GOOGLE_CLIENT_ID:latest,GOOGLE_CLIENT_SECRET=GOOGLE_CLIENT_SECRET:latest,TICKTICK_CLIENT_ID=TICKTICK_CLIENT_ID:latest,TICKTICK_CLIENT_SECRET=TICKTICK_CLIENT_SECRET:latest,SESSION_SECRET=SESSION_SECRET:latest,TOKEN_ENCRYPTION_KEY=TOKEN_ENCRYPTION_KEY:latest
+
+  - id: cleanup-old-images
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk
+    waitFor: [deploy-cloud-run]
+    entrypoint: bash
+    args:
+      - -c
+      - |
+        set -uo pipefail
+        KEEP="${_KEEP_IMAGES}"
+        if ! gcloud artifacts repositories list \
+          --project="${PROJECT_ID}" \
+          --format="value(name.segment(3),name.segment(5),format)" > /tmp/repos.txt; then
+          echo "WARNING: Failed to list Artifact Registry repositories; skipping cleanup."
+          exit 0
+        fi
+        while read -r REPO_LOC REPO_NAME REPO_FORMAT; do
+          [ -z "$${REPO_LOC}" ] && continue
+          [ "$${REPO_FORMAT}" != "DOCKER" ] && continue
+          REPO_URL="$${REPO_LOC}-docker.pkg.dev/${PROJECT_ID}/$${REPO_NAME}"
+          echo "Checking $${REPO_URL} (keep latest $${KEEP} per image)..."
+          PACKAGES="$$(gcloud artifacts docker images list "$${REPO_URL}" \
+            --project="${PROJECT_ID}" \
+            --format="value(package)" | sort -u || true)"
+          for PKG in $${PACKAGES}; do
+            OLD_DIGESTS="$$(gcloud artifacts docker images list "$${PKG}" \
+              --project="${PROJECT_ID}" \
+              --sort-by="~CREATE_TIME" \
+              --format="value(version)" | tail -n +"$$((KEEP + 1))" || true)"
+            for DIGEST in $${OLD_DIGESTS}; do
+              [ -z "$${DIGEST}" ] && continue
+              echo "Deleting old image $${PKG}@$${DIGEST}"
+              if ! gcloud artifacts docker images delete "$${PKG}@$${DIGEST}" \
+                --delete-tags --quiet --project="${PROJECT_ID}"; then
+                echo "WARNING: Failed to delete $${PKG}@$${DIGEST}; continuing."
+              fi
+            done
+          done
+        done < /tmp/repos.txt
 
 images:
   - ${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/${_SERVICE}:${SHORT_SHA}
